@@ -68,6 +68,33 @@ class LoginTests(TestCase):
         self.assertTrue(self.client.get('/').wsgi_request.user.is_authenticated)
 
 
+class ProductTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='product-user',
+            password='test-password',
+        )
+        self.client.force_login(self.user)
+
+    def test_item_can_be_added_from_manage_items_page(self):
+        response = self.client.post('/items/', {
+            'name': 'Test Item',
+            'description': 'Test description',
+            'category': '',
+            'selling_price': '10.00',
+            'cost_price': '5.00',
+            'hsn_code': '1234',
+            'gst_rate': '18.00',
+            'stock_quantity': '10',
+            'is_active': 'on',
+        })
+
+        self.assertRedirects(response, '/items/')
+        product = Product.objects.get(name='Test Item')
+        self.assertEqual(product.hsn_code, '1234')
+        self.assertEqual(product.gst_rate, 18)
+
+
 class PushSubscriptionTests(TestCase):
     def setUp(self):
         self.valid_subscription = {
@@ -254,6 +281,13 @@ class InvoiceSettingsTests(TestCase):
 
 
 class ProductCategoryTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(
+            username='category-user',
+            password='test-password',
+        )
+        self.client.force_login(user)
+
     def test_category_is_assigned_to_product_and_shown_on_billing(self):
         category = ProductCategory.objects.create(name='Snacks')
         product = Product.objects.create(

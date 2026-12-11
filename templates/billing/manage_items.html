@@ -43,6 +43,16 @@
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
+                            <label for="{{ form.hsn_code.id_for_label }}" class="form-label">HSN Code</label>
+                            {{ form.hsn_code }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.gst_rate.id_for_label }}" class="form-label">GST Rate (%)</label>
+                            {{ form.gst_rate }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
                             <label for="{{ form.stock_quantity.id_for_label }}" class="form-label">Stock Quantity</label>
                             {{ form.stock_quantity }}
                         </div>
@@ -56,6 +66,11 @@
                             </div>
                         </div>
                     </div>
+                    {% if form.errors %}
+                    <div class="alert alert-danger" role="alert">
+                        Please correct the highlighted fields before adding the item.
+                    </div>
+                    {% endif %}
                     <button type="submit" class="btn btn-primary w-100">
                         {% if form.instance.pk %}Update Item{% else %}Add Item{% endif %}
                     </button>
