@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block title %}Invoice Settings - Thaatha Petti Kadai{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Invoice Settings</h2>
+        <p class="text-muted mb-0">Configure the default company and bill information used on GST invoices.</p>
+    </div>
+</div>
+
+{% if messages %}
+{% for message in messages %}
+<div class="alert alert-success" role="alert">{{ message }}</div>
+{% endfor %}
+{% endif %}
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="mb-0">Company Information</h5></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.company_name.id_for_label }}">Company Name</label>
+                        {{ form.company_name }}
+                        {{ form.company_name.errors }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.company_address.id_for_label }}">Company Address</label>
+                        {{ form.company_address }}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.company_phone.id_for_label }}">Phone</label>
+                            {{ form.company_phone }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.company_email.id_for_label }}">Email</label>
+                            {{ form.company_email }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.company_website.id_for_label }}">Website</label>
+                        {{ form.company_website }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.company_logo.id_for_label }}">Invoice Logo</label>
+                        {{ form.company_logo }}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.company_gstin.id_for_label }}">GSTIN / UIN</label>
+                            {{ form.company_gstin }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.company_pan.id_for_label }}">PAN</label>
+                            {{ form.company_pan }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label" for="{{ form.company_state_name.id_for_label }}">State Name</label>
+                            {{ form.company_state_name }}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label" for="{{ form.company_state_code.id_for_label }}">State Code</label>
+                            {{ form.company_state_code }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="mb-0">Bank Details</h5></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.bank_name.id_for_label }}">Bank Name</label>
+                        {{ form.bank_name }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.bank_account.id_for_label }}">Account Number</label>
+                        {{ form.bank_account }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.bank_branch_ifsc.id_for_label }}">Branch & IFSC Code</label>
+                        {{ form.bank_branch_ifsc }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="mb-0">Invoice Defaults</h5></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_payment_terms.id_for_label }}">Mode / Terms of Payment</label>
+                        {{ form.default_payment_terms }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_delivery_note.id_for_label }}">Delivery Note</label>
+                        {{ form.default_delivery_note }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_supplier_reference.id_for_label }}">Supplier's Reference</label>
+                        {{ form.default_supplier_reference }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_other_reference.id_for_label }}">Other References</label>
+                        {{ form.default_other_reference }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_buyer_order_number.id_for_label }}">Buyer's Order Number</label>
+                        {{ form.default_buyer_order_number }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_buyer_order_date.id_for_label }}">Order Date</label>
+                        {{ form.default_buyer_order_date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_despatch_document_number.id_for_label }}">Despatch Document Number</label>
+                        {{ form.default_despatch_document_number }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_delivery_note_date.id_for_label }}">Delivery Note Date</label>
+                        {{ form.default_delivery_note_date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_dispatched_through.id_for_label }}">Dispatched Through</label>
+                        {{ form.default_dispatched_through }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_destination.id_for_label }}">Destination</label>
+                        {{ form.default_destination }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="mb-0">Item & Document Defaults</h5></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_buyer_name.id_for_label }}">Buyer Name (if other than consignee)</label>
+                        {{ form.default_buyer_name }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_buyer_address.id_for_label }}">Buyer Address</label>
+                        {{ form.default_buyer_address }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_buyer_gstin.id_for_label }}">Buyer GSTIN / UIN</label>
+                        {{ form.default_buyer_gstin }}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label" for="{{ form.default_buyer_state_name.id_for_label }}">Buyer State</label>
+                            {{ form.default_buyer_state_name }}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label" for="{{ form.default_buyer_state_code.id_for_label }}">State Code</label>
+                            {{ form.default_buyer_state_code }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.default_hsn_code.id_for_label }}">HSN / SAC</label>
+                            {{ form.default_hsn_code }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="{{ form.default_gst_rate.id_for_label }}">GST Rate (%)</label>
+                            {{ form.default_gst_rate }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_unit.id_for_label }}">Unit / Per</label>
+                        {{ form.default_unit }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_terms_conditions.id_for_label }}">Terms & Conditions</label>
+                        {{ form.default_terms_conditions }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_note.id_for_label }}">Note</label>
+                        {{ form.default_note }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_declaration.id_for_label }}">Declaration</label>
+                        {{ form.default_declaration }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.default_invoice_footer.id_for_label }}">Invoice Footer</label>
+                        {{ form.default_invoice_footer }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-4">
+        <i class="bi bi-save"></i> Save Invoice Settings
+    </button>
+</form>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Items - Thaatha Petti Kadai{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4">Manage Items</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">{% if form.instance.pk %}Edit Item{% else %}Add New Item{% endif %}</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.name.id_for_label }}" class="form-label">Product Name</label>
+                        {{ form.name }}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                        {{ form.description }}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.category.id_for_label }}" class="form-label">Category</label>
+                        {{ form.category }}
+                        <small class="text-muted">Manage categories on the <a href="{% url 'manage_categories' %}">Categories page</a>.</small>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.selling_price.id_for_label }}" class="form-label">Selling Price (₹)</label>
+                            {{ form.selling_price }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.cost_price.id_for_label }}" class="form-label">Cost Price (₹)</label>
+                            {{ form.cost_price }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.stock_quantity.id_for_label }}" class="form-label">Stock Quantity</label>
+                            {{ form.stock_quantity }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.is_active.id_for_label }}" class="form-label">Active</label>
+                            <div class="form-check mt-2">
+                                {{ form.is_active }}
+                                <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                    Available for billing
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        {% if form.instance.pk %}Update Item{% else %}Add Item{% endif %}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">All Products</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Category</th>
+                                <th>Selling Price</th>
+                                <th>Cost Price</th>
+                                <th>Stock</th>
+                                <th>Status</th>
+                                <th class="table-actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td>{{ product.category.name|default:"Uncategorized" }}</td>
+                                <td>₹{{ product.selling_price }}</td>
+                                <td>₹{{ product.cost_price }}</td>
+                                <td>
+                                    {% if product.stock_quantity < 10 %}
+                                    <span class="badge bg-danger">{{ product.stock_quantity }}</span>
+                                    {% else %}
+                                    {{ product.stock_quantity }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if product.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td class="table-actions">
+                                    <a href="{% url 'edit_item' product.id %}" class="btn btn-sm btn-primary">Edit</a>
+                                    <a href="{% url 'delete_item' product.id %}" class="btn btn-sm btn-danger">Delete</a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center">No products found. Add your first product!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

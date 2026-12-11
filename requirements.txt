@@ -1,0 +1,7 @@
+Django==5.0.1
+reportlab==4.1.0
+Pillow==10.2.0
+django-crispy-forms==2.1
+crispy-bootstrap5==0.7
+python-decouple==3.8
+pywebpush==2.0.3

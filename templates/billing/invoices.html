@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}Invoices - Thaatha Petti Kadai{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4">Invoices</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <h5 class="mb-0">All Invoices</h5>
+                <a href="{% url 'billing' %}" class="btn btn-success flex-shrink-0">
+                    <i class="bi bi-plus-circle"></i> New Bill
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Customer</th>
+                                <th>Phone</th>
+                                <th>Total</th>
+                                <th>Profit</th>
+                                <th>Payment</th>
+                                <th>Date</th>
+                                <th class="table-actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for invoice in invoices %}
+                            <tr>
+                                <td><strong>INV-{{ invoice.invoice_number }}</strong></td>
+                                <td>{{ invoice.customer_name }}</td>
+                                <td>{{ invoice.customer_phone }}</td>
+                                <td>₹{{ invoice.total_amount }}</td>
+                                <td>
+                                    {% if invoice.profit > 0 %}
+                                    <span class="badge badge-profit">₹{{ invoice.profit }}</span>
+                                    {% elif invoice.profit < 0 %}
+                                    <span class="badge badge-loss">₹{{ invoice.profit }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">₹0</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ invoice.get_payment_mode_display }}</td>
+                                <td>{{ invoice.created_at|date:"Y-m-d H:i" }}</td>
+                                <td class="table-actions">
+                                    <a href="{% url 'invoice_detail' invoice.id %}" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                    <a href="{% url 'generate_pdf' invoice.id %}" class="btn btn-sm btn-success">
+                                        <i class="bi bi-file-earmark-pdf"></i> PDF
+                                    </a>
+                                    <button class="btn btn-sm btn-success" onclick="sendWhatsApp({{ invoice.id }})">
+                                        <i class="bi bi-whatsapp"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="8" class="text-center">No invoices found. Create your first bill!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function sendWhatsApp(invoiceId) {
+    try {
+        const response = await fetch(`/invoices/${invoiceId}/whatsapp/`);
+        const result = await response.json();
+        
+        if (result.success) {
+            window.open(result.whatsapp_url, '_blank');
+        } else {
+            alert('Error generating WhatsApp link');
+        }
+    } catch (error) {
+        alert('Error: ' + error);
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Financial Reports - Thaatha Petti Kadai{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4">Financial Reports</h2>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="btn-group" role="group">
+                    <a href="?period=weekly" class="btn {% if period == 'weekly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Weekly</a>
+                    <a href="?period=monthly" class="btn {% if period == 'monthly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Monthly</a>
+                    <a href="?period=yearly" class="btn {% if period == 'yearly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Yearly</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value">₹{{ total_revenue|floatformat:2 }}</div>
+            <div class="stat-label">Total Revenue</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value">₹{{ total_cost|floatformat:2 }}</div>
+            <div class="stat-label">Total Cost</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value {% if total_profit >= 0 %}text-success{% else %}text-danger{% endif %}">₹{{ total_profit|floatformat:2 }}</div>
+            <div class="stat-label">Total {% if total_profit >= 0 %}Profit{% else %}Loss{% endif %}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Revenue, Cost & Profit Chart</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="financialChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const ctx = document.getElementById('financialChart').getContext('2d');
+const labels = {{ labels|safe }};
+const revenueData = {{ revenue_data|safe }};
+const costData = {{ cost_data|safe }};
+const profitData = {{ profit_data|safe }};
+
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: 'Revenue',
+                data: revenueData,
+                borderColor: '#A1B57D',
+                backgroundColor: 'rgba(161, 181, 125, 0.1)',
+                fill: true,
+                tension: 0.4
+            },
+            {
+                label: 'Cost',
+                data: costData,
+                borderColor: '#19282F',
+                backgroundColor: 'rgba(25, 40, 47, 0.1)',
+                fill: true,
+                tension: 0.4
+            },
+            {
+                label: 'Profit',
+                data: profitData,
+                borderColor: '#B33030',
+                backgroundColor: 'rgba(179, 48, 48, 0.1)',
+                fill: true,
+                tension: 0.4
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'top',
+            },
+            title: {
+                display: true,
+                text: 'Financial Performance'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '₹' + value;
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

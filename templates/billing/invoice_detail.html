@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+
+{% block title %}Invoice INV-{{ invoice.invoice_number }} - Thaatha Petti Kadai{% endblock %}
+
+{% block content %}
+<div class="row invoice-detail">
+    <div class="col-12">
+        <h2 class="mb-4">Invoice INV-{{ invoice.invoice_number }}</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header text-center">
+                {% if company.logo %}
+                <img src="{{ company.logo.url }}" alt="{{ company.name }} logo" style="height: 64px; width: auto; margin-bottom: 0.5rem;">
+                {% endif %}
+                <h3 class="mb-1">{{ company.name }}</h3>
+                <div>{{ company.address|default:"Address not configured" }}</div>
+                <small>{{ company.phone }} | {{ company.email|default:"Email not configured" }} | {{ company.website }}</small>
+            </div>
+            <div class="card-body">
+                <h4 class="text-center mb-4">TAX INVOICE</h4>
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <p><strong>GSTIN / UIN:</strong> {{ company.gstin|default:"Not configured" }}</p>
+                        <p><strong>State:</strong> {{ company.state_name|default:"Not configured" }}{% if company.state_code %} ({{ company.state_code }}){% endif %}</p>
+                        <h5 class="mt-3">Buyer / Consignee</h5>
+                        <p><strong>{{ invoice.customer_name }}</strong></p>
+                        <p>{{ invoice.customer_address|default:"Address not provided" }}</p>
+                        <p>Phone: {{ invoice.customer_phone|default:"-" }}</p>
+                        <p>GSTIN / UIN: {{ invoice.customer_gstin|default:"Not provided" }}</p>
+                        <h5 class="mt-3">Dispatch / Delivery Details</h5>
+                        <p>Despatch Document: {{ invoice_settings.default_despatch_document_number|default:"-" }}</p>
+                        <p>Delivery Note Date: {{ invoice_settings.default_delivery_note_date|date:"d-M-Y"|default:"-" }}</p>
+                        <p>Dispatched Through: {{ invoice_settings.default_dispatched_through|default:"-" }}</p>
+                        <p>Destination: {{ invoice_settings.default_destination|default:"-" }}</p>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <p><strong>Invoice No:</strong> INV-{{ invoice.invoice_number }}</p>
+                        <p><strong>Dated:</strong> {{ invoice.created_at|date:"d-M-Y" }}</p>
+                        <p><strong>Payment:</strong> {{ invoice.get_payment_mode_display }}</p>
+                        <p><strong>Customer State:</strong> {{ invoice.customer_state_name|default:"Not provided" }}{% if invoice.customer_state_code %} ({{ invoice.customer_state_code }}){% endif %}</p>
+                        <h5 class="mt-3">Buyer (if other than consignee)</h5>
+                        <p><strong>{{ invoice_settings.default_buyer_name|default:"-" }}</strong></p>
+                        <p>{{ invoice_settings.default_buyer_address|default:"-" }}</p>
+                        <p>GSTIN / UIN: {{ invoice_settings.default_buyer_gstin|default:"-" }}</p>
+                        <p>State: {{ invoice_settings.default_buyer_state_name|default:"-" }}{% if invoice_settings.default_buyer_state_code %} ({{ invoice_settings.default_buyer_state_code }}){% endif %}</p>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm">
+                        <thead>
+                            <tr>
+                                <th>Sl.</th>
+                                <th>Description of Goods</th>
+                                <th>HSN/SAC</th>
+                                <th>GST %</th>
+                                <th>Qty</th>
+                                <th>Rate</th>
+                                <th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in tax_summary.items %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ item.product_name }}</td>
+                                <td>{{ item.hsn_code|default:"-" }}</td>
+                                <td>{{ item.gst_rate }}%</td>
+                                <td>{{ item.quantity }}</td>
+                                <td>₹{{ item.selling_price }}</td>
+                                <td>₹{{ item.total }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="row justify-content-end">
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-sm">
+                            <tbody>
+                                <tr><th>Taxable Amount / Subtotal</th><td class="text-end">₹{{ tax_summary.taxable }}</td></tr>
+                                {% if tax_summary.interstate %}
+                                <tr><th>Output IGST</th><td class="text-end">₹{{ tax_summary.igst }}</td></tr>
+                                {% else %}
+                                <tr><th>Output CGST</th><td class="text-end">₹{{ tax_summary.cgst }}</td></tr>
+                                <tr><th>Output SGST</th><td class="text-end">₹{{ tax_summary.sgst }}</td></tr>
+                                {% endif %}
+                                <tr><th>Grand Total</th><td class="text-end"><strong>₹{{ tax_summary.grand_total }}</strong></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <h6>Declaration</h6>
+                        <small>{{ invoice_settings.default_declaration }}</small>
+                        <p class="mt-2"><strong>Company PAN:</strong> {{ company.pan|default:"Not configured" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Company's Bank Details</h6>
+                        <p>Bank: {{ company.bank_name|default:"Not configured" }}<br>
+                        A/c No.: {{ company.bank_account|default:"Not configured" }}<br>
+                        Branch & IFSC: {{ company.bank_branch_ifsc|default:"Not configured" }}</p>
+                    </div>
+                </div>
+                {% if invoice_settings.default_terms_conditions or invoice_settings.default_note %}
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <h6>Terms & Conditions</h6>
+                        <small>{{ invoice_settings.default_terms_conditions }}</small>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Note</h6>
+                        <small>{{ invoice_settings.default_note|default:"-" }}</small>
+                    </div>
+                </div>
+                {% endif %}
+                <p class="text-center text-muted mt-3 mb-0"><small>{{ invoice_settings.default_invoice_footer }}</small></p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'generate_pdf' invoice.id %}" class="btn btn-success">
+                        <i class="bi bi-file-earmark-pdf"></i> Download PDF
+                    </a>
+                    <button class="btn btn-success" onclick="sendWhatsApp({{ invoice.id }})">
+                        <i class="bi bi-whatsapp"></i> Send via WhatsApp
+                    </button>
+                    <a href="{% url 'invoices' %}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Invoices
+                    </a>
+                    <a href="{% url 'billing' %}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i> New Bill
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function sendWhatsApp(invoiceId) {
+    try {
+        const response = await fetch(`/invoices/${invoiceId}/whatsapp/`);
+        const result = await response.json();
+        
+        if (result.success) {
+            window.open(result.whatsapp_url, '_blank');
+        } else {
+            alert('Error generating WhatsApp link');
+        }
+    } catch (error) {
+        alert('Error: ' + error);
+    }
+}
+</script>
+{% endblock %}
