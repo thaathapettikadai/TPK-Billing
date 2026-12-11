@@ -64,7 +64,6 @@ def _invoice_settings():
     )
 
 
-@login_required(login_url='/admin/login/')
 def invoice_settings(request):
     instance = InvoiceSettings.get_settings()
     if request.method == 'POST':

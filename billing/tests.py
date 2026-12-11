@@ -40,10 +40,32 @@ class PwaAssetTests(TestCase):
         self.assertContains(offline_response, 'You are offline')
 
     def test_base_template_links_pwa_assets(self):
+        self.client.force_login(User.objects.create_user(username='pwa-user'))
         response = self.client.get('/')
         self.assertContains(response, 'rel="manifest"')
         self.assertContains(response, '/static/js/pwa.js')
         self.assertContains(response, 'id="pwaInstallButton"')
+
+
+class LoginTests(TestCase):
+    def test_web_pages_require_login(self):
+        response = self.client.get('/categories/')
+        self.assertRedirects(response, '/login/?next=/categories/')
+
+    def test_superuser_can_login_to_the_web_app(self):
+        user = User.objects.create_superuser(
+            username='web-admin',
+            email='web-admin@example.test',
+            password='test-password',
+        )
+
+        response = self.client.post('/login/', {
+            'username': user.username,
+            'password': 'test-password',
+        })
+
+        self.assertRedirects(response, '/')
+        self.assertTrue(self.client.get('/').wsgi_request.user.is_authenticated)
 
 
 class PushSubscriptionTests(TestCase):
@@ -179,8 +201,7 @@ class InvoiceSettingsTests(TestCase):
 
     def test_invoice_settings_requires_login(self):
         response = self.client.get('/invoice-settings/')
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('/admin/login/', response.url)
+        self.assertRedirects(response, '/login/?next=/invoice-settings/')
 
     def test_invoice_settings_are_saved_as_single_record(self):
         self.client.force_login(self.user)

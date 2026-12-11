@@ -1,0 +1,64 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Thaatha Petti Kadai</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            background: #f8f9fa;
+            font-family: "Segoe UI", sans-serif;
+        }
+        .login-card {
+            width: min(100% - 2rem, 420px);
+            border: 0;
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(25, 40, 47, 0.15);
+        }
+        .login-header {
+            background: #19282f;
+            color: #d3eca7;
+            border-radius: 12px 12px 0 0;
+        }
+        .btn-login {
+            background: #a1b57d;
+            border-color: #a1b57d;
+            color: #19282f;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <main class="card login-card">
+        <div class="card-header login-header text-center py-4">
+            <img src="{% static 'images/TPK_logo.png' %}" alt="TPK logo" width="72" height="72" class="mb-2">
+            <h1 class="h4 mb-0">Thaatha Petti Kadai</h1>
+        </div>
+        <div class="card-body p-4">
+            {% if form.errors %}
+            <div class="alert alert-danger" role="alert">
+                Invalid username or password.
+            </div>
+            {% endif %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <div class="mb-3">
+                    <label for="id_username" class="form-label">Username</label>
+                    <input type="text" name="username" id="id_username" class="form-control" autocomplete="username" autofocus required>
+                </div>
+                <div class="mb-4">
+                    <label for="id_password" class="form-label">Password</label>
+                    <input type="password" name="password" id="id_password" class="form-control" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-login w-100">Login</button>
+            </form>
+        </div>
+    </main>
+</body>
+</html>
