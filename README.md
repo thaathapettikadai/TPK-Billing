@@ -134,6 +134,43 @@ The application is installable from supported browsers and includes:
 
 Push notifications are browser- and platform-dependent. The application requests permission only after the user selects **Enable Notifications**. No offline form synchronization is performed; unsaved operations remain client-side and are never reported as completed while offline.
 
+## PythonAnywhere deployment
+
+The project uses SQLite by default and does not require a separate database server.
+
+1. Upload or clone the repository into `/home/YOUR_USERNAME/tpk-billing-software`.
+2. Open a PythonAnywhere Bash console and create the virtual environment:
+   ```bash
+   cd ~/tpk-billing-software
+   python3.10 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+3. Copy `.env.example` to `.env`, replace `YOUR_USERNAME`, and set a long random `SECRET_KEY`.
+4. Apply migrations and collect static files:
+   ```bash
+   python manage.py migrate
+   python manage.py collectstatic --noinput
+   python manage.py createsuperuser
+   ```
+5. In the PythonAnywhere **Web** tab, create a manual Django application using the virtual environment:
+   ```text
+   /home/YOUR_USERNAME/tpk-billing-software/venv
+   ```
+6. Set the source directory to:
+   ```text
+   /home/YOUR_USERNAME/tpk-billing-software
+   ```
+7. Replace the PythonAnywhere WSGI file with the contents of `pythonanywhere_wsgi.py`, then replace every `YOUR_USERNAME` placeholder.
+8. Configure static and media mappings:
+   ```text
+   URL: /static/  Directory: /home/YOUR_USERNAME/tpk-billing-software/staticfiles
+   URL: /media/   Directory: /home/YOUR_USERNAME/tpk-billing-software/media
+   ```
+9. Reload the web application. Verify `/`, `/static/manifest.json`, `/sw.js`, `/offline/`, `/admin/`, and `/invoice-settings/`.
+
+For optional push notifications, generate VAPID keys and set `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, and `PUSH_VAPID_SUBJECT` in `.env`. Keep the private key outside version control.
+
 ## Branding
 
 All generated bills feature:
