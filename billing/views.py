@@ -13,6 +13,8 @@ from django.utils import timezone
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.utils.html import escape
+from io import BytesIO
+from . import gdrive, mailer, reporting
 from .models import (
     Customer,
     Product,
@@ -25,6 +27,7 @@ from .models import (
 )
 from .forms import CustomerForm, ProductForm, ProductCategoryForm, InvoiceSettingsForm
 import json
+import zipfile
 from django.contrib.staticfiles.finders import find
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -614,16 +617,14 @@ def invoice_detail(request, pk):
     })
 
 
-def generate_pdf(request, pk):
-    invoice = get_object_or_404(Invoice, pk=pk)
+def _render_invoice_pdf(invoice) -> bytes:
     tax_summary = _invoice_tax_summary(invoice)
     invoice_settings = _invoice_settings()
 
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="INV-{invoice.invoice_number}.pdf"'
+    buffer = BytesIO()
 
     doc = SimpleDocTemplate(
-        response,
+        buffer,
         pagesize=A4,
         leftMargin=0.35 * inch,
         rightMargin=0.35 * inch,
@@ -853,6 +854,16 @@ def generate_pdf(request, pk):
     story.append(Paragraph(escape(invoice_settings.default_invoice_footer), small_style))
 
     doc.build(story)
+    return buffer.getvalue()
+
+
+def generate_pdf(request, pk):
+    invoice = get_object_or_404(Invoice, pk=pk)
+    response = HttpResponse(
+        _render_invoice_pdf(invoice),
+        content_type='application/pdf',
+    )
+    response['Content-Disposition'] = f'attachment; filename="INV-{invoice.invoice_number}.pdf"'
     return response
 
 
@@ -939,6 +950,20 @@ def reports(request):
     total_cost = sum(cost_data)
     total_profit = total_revenue - total_cost
     
+    # Sales data for the selected date range (day / week / month / custom)
+    rng = reporting.resolve_range(request.GET)
+    summary = reporting.range_summary(rng)
+    invoices = list(reporting.invoices_in_range(rng)[:500])
+    sales_rows = [
+        {
+            'invoice': invoice,
+            'item_count': len(items),
+            'quantity': sum(item.quantity for item in items),
+        }
+        for invoice in invoices
+        for items in [list(invoice.items.all())]
+    ]
+
     context = {
         'period': period,
         'labels': json.dumps(labels),
@@ -948,6 +973,134 @@ def reports(request):
         'total_revenue': total_revenue,
         'total_cost': total_cost,
         'total_profit': total_profit,
+        'range': rng,
+        'range_choices': reporting.RANGE_CHOICES,
+        'summary': summary,
+        'sales_rows': sales_rows,
+        'sales_truncated': summary['orders'] > len(sales_rows),
+        'gdrive_configured': gdrive.is_configured(),
+        'email_configured': mailer.is_configured(),
     }
-    
+
     return render(request, 'billing/reports.html', context)
+
+
+@require_http_methods(['GET'])
+def export_sales_excel(request):
+    """Download the sale data of the selected range as an .xlsx workbook."""
+    rng = reporting.resolve_range(request.GET)
+    summary = reporting.range_summary(rng)
+    payload = reporting.build_sales_workbook(
+        reporting.invoices_in_range(rng),
+        rng,
+        summary,
+    )
+    response = HttpResponse(
+        payload,
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{reporting.sales_filename(rng)}"'
+    return response
+
+
+def _request_params(request) -> dict:
+    """Accept a JSON body or a normal form POST."""
+    if request.content_type and 'application/json' in request.content_type:
+        try:
+            params = json.loads(request.body or '{}')
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(params, dict):
+            return None
+        return params
+    return request.POST
+
+
+@require_http_methods(['POST'])
+def gdrive_upload(request):
+    """Zip the invoices + sale data of the selected range and upload to Drive."""
+    params = _request_params(request)
+    if params is None:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON body.'}, status=400)
+
+    rng = reporting.resolve_range(params)
+
+    if not gdrive.is_configured():
+        return JsonResponse({
+            'success': False,
+            'error': (
+                'Google Drive is not configured. Set GDRIVE_CREDENTIALS_FILE '
+                '(and optionally GDRIVE_FOLDER_ID) in the .env file, then reload '
+                'the web app.'
+            ),
+        }, status=503)
+
+    invoices = list(reporting.invoices_in_range(rng))
+    if not invoices:
+        return JsonResponse({
+            'success': False,
+            'error': f'No invoices found for {rng["label"]} ({rng["window"]}).',
+        }, status=400)
+
+    zip_bytes, zip_name, _count = reporting.build_sales_zip(rng, _render_invoice_pdf)
+
+    try:
+        result = gdrive.upload_file(zip_bytes, zip_name, 'application/zip')
+    except gdrive.GDriveNotConfigured as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=503)
+    except gdrive.GDriveError as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=502)
+
+    return JsonResponse({
+        'success': True,
+        'file_name': result['name'],
+        'file_url': result['url'],
+        'invoices': len(invoices),
+        'range': rng['label'],
+        'window': rng['window'],
+    })
+
+
+@require_http_methods(['POST'])
+def email_sales_report(request):
+    """E-mail the invoices + sale data of the selected range as a ZIP."""
+    params = _request_params(request)
+    if params is None:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON body.'}, status=400)
+
+    rng = reporting.resolve_range(params)
+
+    if not mailer.is_configured():
+        return JsonResponse({
+            'success': False,
+            'error': (
+                'E-mail delivery is not configured. Set SALES_REPORT_EMAIL and '
+                'EMAIL_HOST_USER / EMAIL_HOST_PASSWORD in the .env file, then '
+                'reload the web app.'
+            ),
+        }, status=503)
+
+    invoices = list(reporting.invoices_in_range(rng))
+    if not invoices:
+        return JsonResponse({
+            'success': False,
+            'error': f'No invoices found for {rng["label"]} ({rng["window"]}).',
+        }, status=400)
+
+    zip_bytes, zip_name, count = reporting.build_sales_zip(rng, _render_invoice_pdf)
+
+    try:
+        recipient = mailer.send_package(zip_bytes, zip_name, rng, count)
+    except mailer.MailNotConfigured as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=503)
+    except mailer.MailError as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=502)
+
+    return JsonResponse({
+        'success': True,
+        'recipient': recipient,
+        'file_name': zip_name,
+        'invoices': count,
+        'range': rng['label'],
+        'window': rng['window'],
+    })

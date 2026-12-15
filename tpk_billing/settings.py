@@ -125,6 +125,19 @@ PUSH_VAPID_PUBLIC_KEY = config('PUSH_VAPID_PUBLIC_KEY', default='')
 PUSH_VAPID_PRIVATE_KEY = config('PUSH_VAPID_PRIVATE_KEY', default='')
 PUSH_VAPID_SUBJECT = config('PUSH_VAPID_SUBJECT', default='mailto:admin@example.com')
 
+# Google Drive backups (service account JSON key + optional shared folder)
+GDRIVE_CREDENTIALS_FILE = config('GDRIVE_CREDENTIALS_FILE', default='')
+GDRIVE_FOLDER_ID = config('GDRIVE_FOLDER_ID', default='')
+
+# E-mail delivery of the monthly sales package (invoices + Excel as ZIP)
+EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or 'noreply@example.com'
+SALES_REPORT_EMAIL = config('SALES_REPORT_EMAIL', default='')
+
 if not DEBUG:
     if SECRET_KEY == DEFAULT_SECRET_KEY:
         raise RuntimeError('Set SECRET_KEY in the environment before using production mode.')

@@ -28,5 +28,8 @@ urlpatterns = [
     path('invoices/<int:pk>/pdf/', login_required(views.generate_pdf), name='generate_pdf'),
     path('invoices/<int:pk>/whatsapp/', login_required(views.send_whatsapp), name='send_whatsapp'),
     path('reports/', login_required(views.reports), name='reports'),
+    path('reports/export/excel/', login_required(views.export_sales_excel), name='export_sales_excel'),
+    path('reports/gdrive/upload/', login_required(views.gdrive_upload), name='gdrive_upload'),
+    path('reports/email/send/', login_required(views.email_sales_report), name='email_sales_report'),
     path('invoice-settings/', login_required(views.invoice_settings), name='invoice_settings'),
 ]

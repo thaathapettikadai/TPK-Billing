@@ -14,9 +14,9 @@
         <div class="card">
             <div class="card-body">
                 <div class="btn-group" role="group">
-                    <a href="?period=weekly" class="btn {% if period == 'weekly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Weekly</a>
-                    <a href="?period=monthly" class="btn {% if period == 'monthly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Monthly</a>
-                    <a href="?period=yearly" class="btn {% if period == 'yearly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Yearly</a>
+                    <a href="?period=weekly{% if range.key != 'this_month' %}&range={{ range.key }}{% if range.is_custom %}&start_date={{ range.start_date|date:'Y-m-d' }}&end_date={{ range.end_date|date:'Y-m-d' }}{% endif %}{% endif %}" class="btn {% if period == 'weekly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Weekly</a>
+                    <a href="?period=monthly{% if range.key != 'this_month' %}&range={{ range.key }}{% if range.is_custom %}&start_date={{ range.start_date|date:'Y-m-d' }}&end_date={{ range.end_date|date:'Y-m-d' }}{% endif %}{% endif %}" class="btn {% if period == 'monthly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Monthly</a>
+                    <a href="?period=yearly{% if range.key != 'this_month' %}&range={{ range.key }}{% if range.is_custom %}&start_date={{ range.start_date|date:'Y-m-d' }}&end_date={{ range.end_date|date:'Y-m-d' }}{% endif %}{% endif %}" class="btn {% if period == 'yearly' %}btn-primary{% else %}btn-outline-primary{% endif %}">Yearly</a>
                 </div>
             </div>
         </div>
@@ -44,7 +44,7 @@
     </div>
 </div>
 
-<div class="row">
+<div class="row mb-4">
     <div class="col-12">
         <div class="card">
             <div class="card-header">
@@ -52,6 +52,164 @@
             </div>
             <div class="card-body">
                 <canvas id="financialChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Sale Data</h5>
+                <span class="small">{{ range.label }} ({{ range.window }})</span>
+            </div>
+            <div class="card-body">
+                <form method="get" id="rangeForm" class="row g-3 align-items-end">
+                    <input type="hidden" name="period" value="{{ period }}">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="rangeSelect">Filter by</label>
+                        <select class="form-select" name="range" id="rangeSelect">
+                            {% for value, label in range_choices %}
+                            <option value="{{ value }}" {% if range.key == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3 custom-range" {% if not range.is_custom %}hidden{% endif %}>
+                        <label class="form-label" for="startDate">From</label>
+                        <input type="date" class="form-control" name="start_date" id="startDate" value="{{ range.start_date|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-6 col-md-3 custom-range" {% if not range.is_custom %}hidden{% endif %}>
+                        <label class="form-label" for="endDate">To</label>
+                        <input type="date" class="form-control" name="end_date" id="endDate" value="{{ range.end_date|date:'Y-m-d' }}">
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Apply</button>
+                    </div>
+                </form>
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a class="btn btn-outline-primary" id="excelLink"
+                       href="{% url 'export_sales_excel' %}?range={{ range.key }}{% if range.is_custom %}&start_date={{ range.start_date|date:'Y-m-d' }}&end_date={{ range.end_date|date:'Y-m-d' }}{% endif %}">
+                        <i class="bi bi-file-earmark-excel"></i> Download Excel
+                    </a>
+                    <button class="btn btn-success" id="gdriveButton" type="button"
+                            data-url="{% url 'gdrive_upload' %}"
+                            {% if not gdrive_configured %}disabled{% endif %}>
+                        <i class="bi bi-cloud-arrow-up"></i> Upload Invoices + Sales to Google Drive
+                    </button>
+                    <button class="btn btn-outline-success" id="emailButton" type="button"
+                            data-url="{% url 'email_sales_report' %}"
+                            {% if not email_configured %}disabled{% endif %}>
+                        <i class="bi bi-envelope-at"></i> E-mail Invoices + Sales
+                    </button>
+                    <span id="gdriveStatus" class="align-self-center small text-muted"></span>
+                </div>
+                {% if not email_configured %}
+                <p class="small text-muted mt-2 mb-0">
+                    E-mail is disabled: set <code>SALES_REPORT_EMAIL</code> (your address) and
+                    <code>EMAIL_HOST_USER</code> / <code>EMAIL_HOST_PASSWORD</code> (Gmail app
+                    password) in <code>.env</code>, then reload the web app.
+                </p>
+                {% endif %}
+                {% if not gdrive_configured %}
+                <p class="small text-muted mt-2 mb-0">
+                    Google Drive upload is disabled: set <code>GDRIVE_CREDENTIALS_FILE</code>
+                    (path to a service account JSON key) and optionally <code>GDRIVE_FOLDER_ID</code>
+                    in <code>.env</code>, then reload the web app.
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-6 col-md-3 mb-3 mb-md-0">
+        <div class="stat-card">
+            <div class="stat-value">{{ summary.orders }}</div>
+            <div class="stat-label">Invoices</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 mb-3 mb-md-0">
+        <div class="stat-card">
+            <div class="stat-value">₹{{ summary.revenue }}</div>
+            <div class="stat-label">Revenue</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 mb-3 mb-md-0">
+        <div class="stat-card">
+            <div class="stat-value">₹{{ summary.cost }}</div>
+            <div class="stat-label">Cost</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-value {% if summary.profit >= 0 %}text-success{% else %}text-danger{% endif %}">₹{{ summary.profit }}</div>
+            <div class="stat-label">Profit</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Invoices - {{ range.label }}</h5>
+                <span class="small">{{ summary.orders }} invoice{{ summary.orders|pluralize }}</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Date</th>
+                                <th>Customer</th>
+                                <th>Items</th>
+                                <th>Qty</th>
+                                <th>Payment</th>
+                                <th>Amount</th>
+                                <th>Cost</th>
+                                <th>Profit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in sales_rows %}
+                            <tr>
+                                <td><a href="{% url 'invoice_detail' row.invoice.id %}">INV-{{ row.invoice.invoice_number }}</a></td>
+                                <td>{{ row.invoice.created_at|date:"d-m-Y H:i" }}</td>
+                                <td>{{ row.invoice.customer_name }}</td>
+                                <td>{{ row.item_count }}</td>
+                                <td>{{ row.quantity }}</td>
+                                <td>{{ row.invoice.get_payment_mode_display }}</td>
+                                <td>₹{{ row.invoice.total_amount }}</td>
+                                <td>₹{{ row.invoice.total_cost }}</td>
+                                <td class="{% if row.invoice.profit >= 0 %}text-success{% else %}text-danger{% endif %}">₹{{ row.invoice.profit }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="9" class="text-center text-muted">No sales in this period.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if sales_rows %}
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="6">Total ({{ summary.orders }} invoice{{ summary.orders|pluralize }})</td>
+                                <td>₹{{ summary.revenue }}</td>
+                                <td>₹{{ summary.cost }}</td>
+                                <td class="{% if summary.profit >= 0 %}text-success{% else %}text-danger{% endif %}">₹{{ summary.profit }}</td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+                {% if sales_truncated %}
+                <p class="small text-muted mb-0">
+                    Showing the first 500 invoices - the Excel export contains every invoice in this period.
+                </p>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -121,5 +279,101 @@ new Chart(ctx, {
         }
     }
 });
+
+(function () {
+    const rangeForm = document.getElementById('rangeForm');
+    const rangeSelect = document.getElementById('rangeSelect');
+    const startDate = document.getElementById('startDate');
+    const endDate = document.getElementById('endDate');
+    const excelLink = document.getElementById('excelLink');
+    const gdriveButton = document.getElementById('gdriveButton');
+    const emailButton = document.getElementById('emailButton');
+    const gdriveStatus = document.getElementById('gdriveStatus');
+
+    function selectedRange() {
+        return rangeSelect.value;
+    }
+
+    function toggleCustomFields() {
+        const isCustom = selectedRange() === 'custom';
+        document.querySelectorAll('.custom-range').forEach((element) => {
+            element.hidden = !isCustom;
+        });
+    }
+
+    function rangeParams() {
+        const params = new URLSearchParams();
+        params.set('range', selectedRange());
+        if (selectedRange() === 'custom') {
+            if (startDate.value) params.set('start_date', startDate.value);
+            if (endDate.value) params.set('end_date', endDate.value);
+        }
+        return params;
+    }
+
+    function refreshExcelLink() {
+        const params = rangeParams();
+        excelLink.href = `${excelLink.dataset.base || excelLink.getAttribute('href').split('?')[0]}?${params.toString()}`;
+    }
+
+    if (!excelLink.dataset.base) {
+        excelLink.dataset.base = excelLink.getAttribute('href').split('?')[0];
+    }
+
+    rangeSelect.addEventListener('change', () => {
+        toggleCustomFields();
+        refreshExcelLink();
+    });
+    [startDate, endDate].forEach((input) => input.addEventListener('change', refreshExcelLink));
+    toggleCustomFields();
+    refreshExcelLink();
+
+    function wirePostButton(button, busyLabel) {
+        if (!button) return;
+        const status = gdriveStatus;
+        button.addEventListener('click', async () => {
+            const original = button.innerHTML;
+            button.disabled = true;
+            status.classList.remove('text-success', 'text-danger');
+            status.textContent = busyLabel;
+
+            try {
+                const response = await fetch(button.dataset.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': (document.cookie.split('; ').find((row) => row.startsWith('csrftoken=')) || '').split('=')[1] || '',
+                    },
+                    body: JSON.stringify(Object.fromEntries(rangeParams().entries())),
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.error || `Failed (HTTP ${response.status})`);
+                }
+                status.classList.add('text-success');
+                if (result.file_url) {
+                    status.textContent = `Uploaded ${result.invoices} invoice(s) as ${result.file_name}`;
+                    const link = document.createElement('a');
+                    link.href = result.file_url;
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    link.textContent = ' Open in Drive';
+                    status.appendChild(link);
+                } else {
+                    status.textContent = `E-mailed ${result.invoices} invoice(s) to ${result.recipient}`;
+                }
+            } catch (error) {
+                status.classList.add('text-danger');
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+                button.innerHTML = original;
+            }
+        });
+    }
+
+    wirePostButton(gdriveButton, 'Uploading to Google Drive...');
+    wirePostButton(emailButton, 'E-mailing...');
+})();
 </script>
 {% endblock %}

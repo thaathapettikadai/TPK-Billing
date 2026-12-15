@@ -1,13 +1,27 @@
 import json
+from datetime import timedelta
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
+from django.core import mail
 from django.test import Client, TestCase, override_settings
+from django.utils import timezone
+from openpyxl import load_workbook
 from pywebpush import WebPushException
+import zipfile
 
-from .models import InvoiceSettings, NotificationHistory, Product, ProductCategory, PushSubscription
+from .models import (
+    Invoice,
+    InvoiceItem,
+    InvoiceSettings,
+    NotificationHistory,
+    Product,
+    ProductCategory,
+    PushSubscription,
+)
 from .views import _send_push_notification
 
 
@@ -140,7 +154,7 @@ class PushSubscriptionTests(TestCase):
 
     def test_subscription_endpoint_requires_csrf(self):
         client = Client(enforce_csrf_checks=True)
-        client.get('/')
+        client.get('/login/')
 
         response = client.post(
             '/notifications/subscribe/',
@@ -341,3 +355,200 @@ class ProductCategoryTests(TestCase):
         self.assertEqual(delete_response.status_code, 302)
         product.refresh_from_db()
         self.assertIsNone(product.category)
+
+
+class SalesExportTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(
+            username='sales-user',
+            password='test-password',
+        )
+        self.client.force_login(user)
+
+        self.recent = Invoice.objects.create(
+            invoice_number='1001',
+            customer_name='Walk-in Customer',
+            customer_phone='9876543210',
+            total_amount='200.00',
+            total_cost='120.00',
+            payment_mode='cash',
+        )
+        InvoiceItem.objects.create(
+            invoice=self.recent,
+            product_name='Murukku',
+            quantity=2,
+            selling_price='100.00',
+            cost_price='60.00',
+            total='200.00',
+            gst_rate='0',
+        )
+
+        self.old = Invoice.objects.create(
+            invoice_number='0900',
+            customer_name='Old Customer',
+            total_amount='50.00',
+            total_cost='30.00',
+        )
+        InvoiceItem.objects.create(
+            invoice=self.old,
+            product_name='Ladoo',
+            quantity=1,
+            selling_price='50.00',
+            cost_price='30.00',
+            total='50.00',
+            gst_rate='0',
+        )
+        Invoice.objects.filter(pk=self.old.pk).update(
+            created_at=timezone.now() - timedelta(days=400),
+        )
+
+    def test_excel_export_contains_only_the_selected_range(self):
+        response = self.client.get('/reports/export/excel/', {'range': 'this_month'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response['Content-Type'],
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        self.assertIn('.xlsx', response['Content-Disposition'])
+
+        workbook = load_workbook(BytesIO(response.content))
+        self.assertEqual(workbook.sheetnames, ['Sales', 'Item Sales'])
+
+        invoice_numbers = [
+            row[0].value for row in workbook['Sales'].iter_rows(min_row=6, max_col=1)
+        ]
+        self.assertIn('INV-1001', invoice_numbers)
+        self.assertNotIn('INV-0900', invoice_numbers)
+
+        products = [
+            row[3].value for row in workbook['Item Sales'].iter_rows(min_row=5, max_col=4)
+        ]
+        self.assertIn('Murukku', products)
+        self.assertNotIn('Ladoo', products)
+
+    def test_export_requires_login(self):
+        response = Client().get('/reports/export/excel/')
+        self.assertRedirects(response, '/login/?next=/reports/export/excel/')
+
+    def test_reports_page_exposes_filters_and_sale_data(self):
+        response = self.client.get('/reports/', {'range': 'this_month'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="range"')
+        self.assertContains(response, 'Download Excel')
+        self.assertContains(response, 'Upload Invoices + Sales to Google Drive')
+        self.assertContains(response, 'INV-1001')
+        self.assertContains(response, 'This Month')
+
+    def test_custom_range_filters_sale_data(self):
+        today = timezone.localdate()
+        response = self.client.get('/reports/', {
+            'range': 'custom',
+            'start_date': today.isoformat(),
+            'end_date': today.isoformat(),
+        })
+        self.assertContains(response, 'INV-1001')
+
+        empty_day = today - timedelta(days=2)
+        response = self.client.get('/reports/', {
+            'range': 'custom',
+            'start_date': empty_day.isoformat(),
+            'end_date': empty_day.isoformat(),
+        })
+        self.assertContains(response, 'No sales in this period.')
+
+    @override_settings(GDRIVE_CREDENTIALS_FILE='')
+    def test_gdrive_upload_reports_missing_configuration(self):
+        response = self.client.post(
+            '/reports/gdrive/upload/',
+            data=json.dumps({'range': 'this_month'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 503)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('not configured', payload['error'])
+
+    @override_settings(GDRIVE_CREDENTIALS_FILE='/tmp/does-not-exist.json')
+    def test_gdrive_upload_reports_missing_key_file(self):
+        response = self.client.post(
+            '/reports/gdrive/upload/',
+            data=json.dumps({'range': 'this_month'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('not found', response.json()['error'])
+
+    def test_gdrive_upload_requires_a_post(self):
+        response = self.client.get('/reports/gdrive/upload/')
+        self.assertEqual(response.status_code, 405)
+
+    @override_settings(SALES_REPORT_EMAIL='', EMAIL_HOST_USER='')
+    def test_email_report_reports_missing_configuration(self):
+        response = self.client.post(
+            '/reports/email/send/',
+            data=json.dumps({'range': 'this_month'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 503)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('not configured', payload['error'])
+
+    @override_settings(
+        SALES_REPORT_EMAIL='owner@example.com',
+        EMAIL_HOST_USER='store@gmail.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_email_report_sends_zip_with_invoices_and_excel(self):
+        response = self.client.post(
+            '/reports/email/send/',
+            data=json.dumps({'range': 'this_month'}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload['success'])
+        self.assertEqual(payload['recipient'], 'owner@example.com')
+        self.assertEqual(payload['invoices'], 1)
+
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['owner@example.com'])
+        self.assertIn('This Month', message.subject)
+
+        attachments = {
+            filename: content
+            for filename, content, _mime in message.attachments
+        }
+        zip_names = [name for name in attachments if name.endswith('.zip')]
+        self.assertEqual(len(zip_names), 1)
+        with zipfile.ZipFile(BytesIO(attachments[zip_names[0]])) as archive:
+            names = archive.namelist()
+        self.assertIn('invoices/INV-1001.pdf', names)
+        self.assertTrue(any(name.endswith('.xlsx') for name in names))
+        self.assertNotIn('invoices/INV-0900.pdf', names)
+
+    def test_email_report_requires_a_post(self):
+        response = self.client.get('/reports/email/send/')
+        self.assertEqual(response.status_code, 405)
+
+    def test_reports_page_offers_the_email_button(self):
+        response = self.client.get('/reports/', {'range': 'this_month'})
+        self.assertContains(response, 'E-mail Invoices + Sales')
+
+    def test_invoice_pdf_download_still_works_after_refactor(self):
+        response = self.client.get(f'/invoices/{self.recent.pk}/pdf/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response.content.startswith(b'%PDF'))
+        self.assertIn(
+            f'INV-{self.recent.invoice_number}.pdf',
+            response['Content-Disposition'],
+        )
